@@ -1,0 +1,56 @@
+name: StayHub CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: stayhub_test
+          POSTGRES_USER: stayhub
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready -U stayhub" --health-interval=3s --health-timeout=3s --health-retries=20
+    env:
+      DATABASE_URL: postgresql://stayhub@localhost:5432/stayhub_test
+      APP_ORIGIN: http://localhost:3000
+      API_ORIGIN: http://127.0.0.1:4000
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:env
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-traces
+          path: test-results
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/setup-env.js
+      - run: docker compose up --build -d
+      - name: Check proxied API and seeded inventory
+        run: |
+          curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:3000/api/health
+          curl --fail http://localhost:3000/api/hotels | jq -e 'length == 6'
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v

@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum BookingStatus {
+  HELD
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  VOID
+  REFUND_DUE
+  REFUNDED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(CUSTOMER)
+  active       Boolean    @default(true)
+  bookings     Booking[]
+  wishlist     Favorite[]
+  createdAt    DateTime   @default(now())
+}
+
+model Hotel {
+  id          String     @id @default(cuid())
+  name        String
+  city        String
+  region      String
+  category    String
+  description String
+  images      String[]
+  amenities   String[]
+  active      Boolean    @default(true)
+  rooms       Room[]
+  favorites   Favorite[]
+}
+
+model Room {
+  id          String          @id @default(cuid())
+  hotelId     String
+  hotel       Hotel           @relation(fields: [hotelId], references: [id])
+  name        String
+  capacity    Int
+  nightlyRate Int
+  active      Boolean         @default(true)
+  bookings    Booking[]
+  nights      ReservedNight[]
+
+  @@index([hotelId])
+}
+
+model Booking {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id])
+  roomId      String
+  room        Room            @relation(fields: [roomId], references: [id])
+  checkIn     DateTime        @db.Date
+  checkOut    DateTime        @db.Date
+  guests      Int
+  nightlyRate Int
+  total       Int
+  status      BookingStatus   @default(HELD)
+  expiresAt   DateTime
+  createdAt   DateTime        @default(now())
+  requestKey  String
+  nights      ReservedNight[]
+  payment     Payment?
+  review      Review?
+
+  @@unique([userId, requestKey])
+  @@unique([id, roomId])
+  @@index([status, expiresAt])
+}
+
+model ReservedNight {
+  roomId    String
+  day       DateTime @db.Date
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId, roomId], references: [id, roomId], onDelete: Cascade)
+  room      Room     @relation(fields: [roomId], references: [id])
+
+  @@id([roomId, day])
+  @@index([bookingId])
+}
+
+model Payment {
+  bookingId       String         @id
+  booking         Booking        @relation(fields: [bookingId], references: [id])
+  provider        String
+  status          PaymentStatus  @default(PENDING)
+  redirectUrl     String?
+  paidAt          DateTime?
+  refundReference String?
+  events          PaymentEvent[]
+}
+
+model PaymentEvent {
+  id        String   @id
+  paymentId String
+  payment   Payment  @relation(fields: [paymentId], references: [bookingId])
+  kind      String
+  createdAt DateTime @default(now())
+}
+
+model Favorite {
+  userId  String
+  hotelId String
+  user    User   @relation(fields: [userId], references: [id])
+  hotel   Hotel  @relation(fields: [hotelId], references: [id])
+
+  @@id([userId, hotelId])
+}
+
+model Review {
+  bookingId String   @id
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  stars     Int
+  comment   String
+  createdAt DateTime @default(now())
+}

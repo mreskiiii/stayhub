@@ -1,0 +1,11 @@
+node_modules
+.local
+.env*
+.next
+web/.next
+web/next-env.d.ts
+package-lock.json
+test-results
+playwright-report
+prisma/migrations
+*.tsbuildinfo
