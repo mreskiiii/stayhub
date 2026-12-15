@@ -1,4 +1,4 @@
-import PDFDocument from 'pdfkit';
+import { bookingInvoice } from './invoice.js';
 import { z } from 'zod';
 import { db, requireValue } from './config.js';
 import { signedIn } from './auth.js';
@@ -43,6 +43,23 @@ export function tripRoutes(r) {
     requireValue(b, 403, 'Reviews open after a completed stay');
     res.status(201).json(await db.review.create({ data: { bookingId: b.id, ...data } }));
   });
+  r.get('/bookings/:id/voucher', signedIn, async (req, res) => {
+    const b = await db.booking.findFirst({
+      where: { id: req.params.id, ...(req.user.role === 'ADMIN' ? {} : { userId: req.user.id }) },
+      include: {
+        room: { include: { hotel: true } },
+        payment: { select: { status: true, provider: true, paidAt: true } },
+        user: { select: { name: true } },
+      },
+    });
+    requireValue(b, 404, 'Booking not found');
+    requireValue(
+      b.status === 'CONFIRMED' && b.payment?.status === 'PAID',
+      409,
+      'E-booking is available for confirmed, paid stays only.',
+    );
+    res.json(b);
+  });
   r.get('/bookings/:id/invoice', signedIn, async (req, res) => {
     const b = await db.booking.findFirst({
       where: { id: req.params.id, ...(req.user.role === 'ADMIN' ? {} : { userId: req.user.id }) },
@@ -50,34 +67,11 @@ export function tripRoutes(r) {
     });
     requireValue(b, 404, 'Booking not found');
     requireValue(b.payment.paidAt, 409, 'Invoice available after payment');
-    const doc = new PDFDocument({
-      margin: 58,
-      size: 'A4',
-      info: { Title: 'StayHub invoice ' + b.id },
-    });
-    res.type('application/pdf').attachment('StayHub-' + b.id + '.pdf');
+    const doc = bookingInvoice(b);
+    res.attachment('StayHub-' + b.id + '.pdf');
+    if (req.query.view === 'inline')
+      res.set('Content-Disposition', 'inline; filename="StayHub-' + b.id + '.pdf"');
     doc.pipe(res);
-    const money = (v) => 'IDR ' + v.toLocaleString('en-US');
-    doc.fillColor('#0D9488').font('Times-Bold').fontSize(34).text('StayHub').moveDown();
-    doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(20).text('Booking invoice').moveDown();
-    doc
-      .font('Helvetica')
-      .fontSize(12)
-      .text('Reference  ' + b.id)
-      .text('Issued  ' + b.payment.paidAt.toISOString().slice(0, 10))
-      .text('Guest  ' + b.user.name)
-      .moveDown();
-    doc
-      .fontSize(18)
-      .text(b.room.hotel.name)
-      .fontSize(12)
-      .text(b.room.name + '  |  ' + b.room.hotel.city)
-      .text(b.checkIn.toISOString().slice(0, 10) + ' to ' + b.checkOut.toISOString().slice(0, 10))
-      .moveDown();
-    doc
-      .text(b.total / b.nightlyRate + ' nights at ' + money(b.nightlyRate))
-      .text('Total paid  ' + money(b.total))
-      .text('Payment status  ' + b.payment.status)
-      .end();
+    doc.end();
   });
 }

@@ -292,6 +292,21 @@ export default function Admin() {
                       <td>{money(b.total)}</td>
                       <td>{b.status}</td>
                       <td>
+                        {b.status === 'CONFIRMED' && b.payment.status === 'PAID' && (
+                          <a className="btn btn-primary btn-sm" href={'/booking/' + b.id}>
+                            Print e-booking
+                          </a>
+                        )}
+                        {b.payment.paidAt && (
+                          <a
+                            className="btn btn-outline btn-sm"
+                            target="_blank"
+                            rel="noopener"
+                            href={'/api/bookings/' + b.id + '/invoice?view=inline'}
+                          >
+                            View invoice
+                          </a>
+                        )}
                         {['HELD', 'CONFIRMED'].includes(b.status) &&
                           b.checkIn.slice(0, 10) >= today() && (
                             <Button

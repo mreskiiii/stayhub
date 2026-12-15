@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 COPY --from=build --chown=node:node /app /app
 COPY --chown=node:node api ./api
+RUN mkdir -p /app/.local/mail && chown -R node:node /app/.local
 USER node
 EXPOSE 3000 4000
 CMD ["node","api/server.js"]

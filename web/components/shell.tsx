@@ -2,7 +2,17 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Shell, Heart, Compass, BriefcaseBusiness, UserRound, LogOut, Menu, X } from 'lucide-react';
+import {
+  Shell,
+  Heart,
+  Compass,
+  BriefcaseBusiness,
+  UserRound,
+  LogOut,
+  Menu,
+  X,
+  MapPinned,
+} from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { api, type Hotel, type User } from '@/lib/api';
 import { Button } from './ui/button';
@@ -69,6 +79,7 @@ export function ShellLayout({ children }: { children: React.ReactNode }) {
   }
   const links = [
     { href: '/', label: 'Explore', Icon: Compass },
+    { href: '/directory', label: 'Hotel directory', Icon: MapPinned },
     { href: '/wishlist', label: 'Wishlist', Icon: Heart },
     { href: '/trips', label: 'My trips', Icon: BriefcaseBusiness },
   ];

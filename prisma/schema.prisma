@@ -28,15 +28,18 @@ enum PaymentStatus {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  name         String
-  email        String     @unique
-  passwordHash String
-  role         Role       @default(CUSTOMER)
-  active       Boolean    @default(true)
-  bookings     Booking[]
-  wishlist     Favorite[]
-  createdAt    DateTime   @default(now())
+  id             String     @id @default(cuid())
+  name           String
+  email          String     @unique
+  passwordHash   String
+  sessionVersion Int        @default(0)
+  resetDigest    String?    @unique
+  resetExpiresAt DateTime?
+  role           Role       @default(CUSTOMER)
+  active         Boolean    @default(true)
+  bookings       Booking[]
+  wishlist       Favorite[]
+  createdAt      DateTime   @default(now())
 }
 
 model Hotel {

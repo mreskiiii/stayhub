@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Shell } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -65,6 +66,11 @@ export default function Login() {
             autoComplete={register ? 'new-password' : 'current-password'}
           />
         </label>
+        {!register && (
+          <Link href="/forgot-password" className="text-link" style={{ alignSelf: 'flex-end' }}>
+            Forgot password?
+          </Link>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}

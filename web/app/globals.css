@@ -1,6 +1,24 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+.directory-prompt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  color: var(--deep);
+  font-size: 0.88rem;
+  margin: 0 0 1.2rem;
+}
+.directory-prompt a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.directory-prompt span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
 :root {
   --ink: #0f172a;
   --teal: #0d9488;

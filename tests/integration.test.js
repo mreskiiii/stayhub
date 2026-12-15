@@ -127,6 +127,9 @@ test('checkout, receipt ownership, duplicate settlement and refund accounting', 
       .expect(200, { status: 'CONFIRMED' });
   assert.equal(await db.paymentEvent.count({ where: { paymentId: id } }), 1);
   await other.get('/api/bookings/' + id + '/invoice').expect(404);
+  await other.get('/api/bookings/' + id + '/voucher').expect(404);
+  await owner.get('/api/bookings/' + id + '/voucher').expect(200);
+  await admin.get('/api/bookings/' + id + '/voucher').expect(200);
   const pdf = await owner
     .get('/api/bookings/' + id + '/invoice')
     .expect('Content-Type', /pdf/)
@@ -141,6 +144,7 @@ test('checkout, receipt ownership, duplicate settlement and refund accounting', 
     .send({})
     .expect(204);
   assert.equal((await db.payment.findUnique({ where: { bookingId: id } })).status, 'REFUND_DUE');
+  await owner.get('/api/bookings/' + id + '/voucher').expect(409);
   await admin
     .post('/api/admin/payments/' + id + '/refund')
     .send({ reference: 'TEST-REFUND' })

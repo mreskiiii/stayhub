@@ -55,10 +55,22 @@ The web app listens on port 3000 and proxies `/api/*` to Express on port 4000. S
 
 ## Customer walkthrough
 
+### Hotel directory
+
+**Hotel directory** searches a bundled Indonesia-wide snapshot of named OpenStreetMap objects tagged `tourism=hotel`. Search by hotel, address or nearby town, then open the source map. When the address lacks a city, the importer labels the nearest mapped city or town within approximately 50 km as nearby. Map entries can be incomplete or duplicated. Only properties with managed StayHub room inventory can be reserved.
+
+Run `npm run directory:refresh` from the repository root with network access and restart Express to update the snapshot. Two Overpass queries fetch properties and named towns. An incomplete response leaves the previous snapshot intact. The compressed directory is available at `/api/directory/download`. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+### Password recovery
+
+Choose **Forgot password?** at sign-in. Each new link replaces the previous one, expires after 15 minutes and can be used once. A successful change ends previous sessions. Set `SMTP_URL` and `MAIL_FROM` in the API environment for email delivery, and set `APP_ORIGIN` to your public HTTPS origin. With a localhost origin and no SMTP configuration, open the latest matching message in `.local/mail/` on the API host. With Compose, the equivalent path inside the API container is `/app/.local/mail/`. Demo password resets apply to the database account independently of the seed configuration.
+
+### Book and print a stay
+
 1. Search by property, city or region. Set dates and party size to filter against actual room-night availability. Refine by hotel category, nightly budget, price or guest rating.
 2. Open a hotel for its image gallery, amenities, verified guest reviews and room-specific availability calendar. Save it to your wishlist using the heart control.
 3. Pick a room and dates to see the total in Indonesian rupiah. **Reserve room** creates a 15-minute hold and opens checkout in **My trips**.
-4. Choose **Confirm demo payment** in mock mode. A confirmed trip includes a downloadable PDF invoice.
+4. Choose **Confirm demo payment** in mock mode. Open **Print e-booking** for a print-ready A4 confirmation or download the PDF invoice. Both options are also available under **Admin → Bookings**. Cancelled reservations retain their paid invoice with the current refund status.
 5. Cancel an eligible booking from **My trips**. A paid cancellation creates a refund obligation in the admin ledger. After checkout, the guest can leave one review per completed booking.
 
 ## Admin workspace

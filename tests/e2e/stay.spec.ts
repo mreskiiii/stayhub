@@ -23,6 +23,19 @@ test('guest registers, saves a hotel, books, pays, downloads an invoice and canc
   const file = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Invoice' }).click();
   expect((await file).suggestedFilename()).toMatch(/\.pdf$/);
+  await page.getByRole('link', { name: 'Print e-booking' }).click();
+  await expect(page.locator('.voucher-sheet')).toContainText('Telaga House');
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', 'yes');
+  });
+  await page.getByRole('button', { name: 'Print e-booking' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.voucher-actions')).toBeHidden();
+  await expect(page.locator('.site-header')).toBeHidden();
+  await expect(page.locator('.voucher-reference')).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByRole('link', { name: 'Bookings', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel booking' }).click();
   await page.getByRole('button', { name: 'Confirm cancellation' }).click();
   await expect(page.getByText('CANCELLED', { exact: true })).toBeVisible();

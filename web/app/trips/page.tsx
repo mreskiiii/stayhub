@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Download, CalendarDays, MapPin } from 'lucide-react';
+import { Download, CalendarDays, Printer } from 'lucide-react';
 import { api, Booking, money, displayDate, today } from '@/lib/api';
 import { useSession, Skeleton, SignInPrompt } from '@/components/shell';
 import { Button } from '@/components/ui/button';
@@ -96,6 +96,12 @@ export default function Trips() {
                     <Button size="sm" onClick={() => setCheckout(b.id)}>
                       Checkout
                     </Button>
+                  )}
+                  {b.status === 'CONFIRMED' && b.payment.status === 'PAID' && (
+                    <Link className="btn btn-primary btn-sm" href={'/booking/' + b.id}>
+                      <Printer size={15} />
+                      Print e-booking
+                    </Link>
                   )}
                   {b.payment.paidAt && (
                     <a

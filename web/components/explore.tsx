@@ -20,6 +20,7 @@ import { api, Hotel, addDays, today } from '@/lib/api';
 import { HotelCard } from './hotel-card';
 import { Skeleton } from './shell';
 import { Button } from './ui/button';
+import Link from 'next/link';
 const slides = [
   { photo: 'coast', place: 'Uluwatu, Bali' },
   { photo: 'ubud', place: 'Ubud, Bali' },
@@ -256,6 +257,14 @@ export function Explore() {
             </button>
           </div>
         )}
+        <div className="directory-prompt">
+          <MapPin size={17} />
+          <Link href={'/directory?q=' + encodeURIComponent(detailQuery.get('q') || '')}>
+            Browse all mapped hotels
+            {detailQuery.get('q') ? ' near “' + detailQuery.get('q') + '”' : ' in Indonesia'}
+          </Link>
+          <span>Locations only</span>
+        </div>
         {loading ? (
           <Skeleton />
         ) : error ? (

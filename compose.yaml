@@ -37,6 +37,8 @@ services:
       PAYMENT_MODE: ${PAYMENT_MODE:-mock}
       MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-StayHub <no-reply@stayhub.test>}
     command: ['node', 'api/server.js']
     healthcheck:
       test:

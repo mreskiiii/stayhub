@@ -124,6 +124,29 @@ const auth = {
   password: { type: 'string', format: 'password' },
 };
 endpoint('get', '/health', 'System', 'Check database connectivity', { publicRoute: true });
+endpoint('get', '/directory', 'Catalogue', 'Browse Indonesian hotel listings from OpenStreetMap', {
+  publicRoute: true,
+  query: { q: string, page: integer },
+  response: object({
+    updated: string,
+    total: integer,
+    pageSize: integer,
+    page: integer,
+    items: array(
+      object(
+        {
+          id: string,
+          name: string,
+          lat: { type: 'number' },
+          lon: { type: 'number' },
+          address: string,
+          nearby: string,
+        },
+        ['id', 'name', 'lat', 'lon'],
+      ),
+    ),
+  }),
+});
 endpoint('post', '/auth/register', 'Account', 'Create a customer and start a session', {
   publicRoute: true,
   code: 201,
@@ -136,6 +159,21 @@ endpoint('post', '/auth/login', 'Account', 'Start an eight-hour session', {
   response: ref('User'),
 });
 endpoint('get', '/auth/me', 'Account', 'Read current profile', { response: ref('User') });
+endpoint('get', '/bookings/{id}/voucher', 'Reservations', 'Read a confirmed booking for printing', {
+  response: ref('Booking'),
+});
+endpoint('post', '/auth/forgot-password', 'Account', 'Request a one-time password reset link', {
+  publicRoute: true,
+  code: 202,
+  body: object({ email: auth.email }),
+});
+endpoint(
+  'post',
+  '/auth/reset-password',
+  'Account',
+  'Set a new password and revoke previous sessions',
+  { publicRoute: true, code: 204, body: object({ token: string, password: auth.password }) },
+);
 endpoint('post', '/auth/logout', 'Account', 'Clear session cookie', {
   code: 204,
   body: object({}),
