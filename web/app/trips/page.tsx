@@ -6,15 +6,22 @@ import { Download, CalendarDays, Printer } from 'lucide-react';
 import { api, Booking, money, displayDate, today } from '@/lib/api';
 import { useSession, Skeleton, SignInPrompt } from '@/components/shell';
 import { Button } from '@/components/ui/button';
+import { DirectoryTrips, type Order } from '@/components/directory-rates';
 export default function Trips() {
   const { ready, user } = useSession();
+  const [orders, setOrders] = useState<Order[]>([]);
   const [rows, setRows] = useState<Booking[] | null>(null),
     [checkout, setCheckout] = useState(''),
     [cancel, setCancel] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   async function load() {
-    setRows(await api<Booking[]>('/bookings'));
+    const [local, external] = await Promise.all([
+      api<Booking[]>('/bookings'),
+      api<Order[]>('/directory/orders'),
+    ]);
+    setRows(local);
+    setOrders(external);
     setError('');
   }
   useEffect(() => {
@@ -65,7 +72,7 @@ export default function Trips() {
         </div>
       ) : !rows ? (
         <Skeleton />
-      ) : !rows.length ? (
+      ) : !rows.length && !orders.length ? (
         <div className="empty">
           <h2>Your next trip starts here</h2>
           <Link className="btn btn-primary" href="/">
@@ -74,6 +81,7 @@ export default function Trips() {
         </div>
       ) : (
         <div className="stack">
+          {!!orders.length && <DirectoryTrips orders={orders} reload={load} />}
           {rows.map((b) => (
             <article key={b.id} className="panel trip">
               <img src={b.room.hotel.images[0]} alt={b.room.hotel.name} />

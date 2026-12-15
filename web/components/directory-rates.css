@@ -1,0 +1,131 @@
+.date-panel {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 20px 24px;
+  border-radius: 14px;
+}
+.rate-note,
+.date-search,
+.offer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rate-note {
+  color: var(--deep);
+}
+.date-panel p {
+  font-size: 14px;
+  margin: 5px 0 14px;
+  color: #516660;
+}
+.date-search {
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.date-search label {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.date-search input,
+.date-search select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 15px;
+  height: 45px;
+  background: var(--paper);
+  min-width: 0;
+  font-weight: 400;
+}
+.rates {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  color: #445853;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.offer-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.offer-row strong {
+  display: block;
+  font-size: 17px;
+  color: var(--ink);
+}
+.offer-row small {
+  display: inline;
+  font-size: 13px;
+  font-weight: 400;
+}
+.offer-row + .offer-row {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.order-dialog {
+  margin: auto;
+  padding: 26px;
+  border: 0;
+  border-radius: 16px;
+  width: min(92vw, 500px);
+  max-height: 90dvh;
+  color: var(--ink);
+  font-size: 16px;
+}
+.order-dialog::backdrop {
+  background: rgba(8, 26, 29, 0.5);
+}
+.order-dialog .stack {
+  gap: 14px;
+}
+.order-dialog .summary-line {
+  margin-top: 0;
+}
+.order-dialog h2 {
+  font-size: 1.8rem;
+}
+.order-dialog .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.directory-stay {
+  font-size: 14px;
+  color: var(--deep);
+  margin-bottom: 12px;
+}
+@media (max-width: 620px) {
+  .date-panel {
+    padding: 14px;
+  }
+  .date-search {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .date-search label {
+    min-width: 0;
+  }
+  .date-search .btn {
+    font-size: 13px;
+    padding: 10px 4px;
+    white-space: normal;
+    min-height: 45px;
+  }
+  .date-search input {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .directory-list .offer-row a {
+    grid-column: auto;
+  }
+  .order-dialog {
+    padding: 20px;
+  }
+}

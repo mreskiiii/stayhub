@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { z } from 'zod';
+import { orderRoutes } from './directory-orders.js';
+import { source, demoAllowed } from './amadeus.js';
 const snapshot = readFileSync(new URL('./data/indonesia.json.gz', import.meta.url));
 const data = JSON.parse(gunzipSync(snapshot).toString('utf8'));
 const normalize = (value) =>
@@ -15,6 +17,7 @@ const search = z.object({
 });
 const pageSize = 24;
 export function directoryRoutes(router) {
+  orderRoutes(router, new Map(data.entries.map((place) => [place.id, place])));
   router.get('/directory', (req, res) => {
     const { q, page } = search.parse(req.query);
     const words = normalize(q).split(/\s+/).filter(Boolean);
@@ -24,6 +27,8 @@ export function directoryRoutes(router) {
     const start = (page - 1) * pageSize;
     res.json({
       updated: data.updated,
+      source,
+      demoAllowed,
       total: matches.length,
       pageSize,
       page,

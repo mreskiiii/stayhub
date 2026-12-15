@@ -17,7 +17,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node prisma/seed.js",
     "test": "node --test tests/unit.test.js",
-    "test:integration": "node --test tests/integration.test.js tests/gateway.test.js",
+    "test:integration": "node --test tests/integration.test.js tests/gateway.test.js tests/amadeus.test.js",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit -p web",
     "setup:env": "node scripts/setup-env.js",

@@ -38,6 +38,11 @@ services:
       MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SMTP_URL: ${SMTP_URL:-}
+      AMADEUS_ENV: ${AMADEUS_ENV:-test}
+      AMADEUS_CLIENT_ID: ${AMADEUS_CLIENT_ID:-}
+      AMADEUS_CLIENT_SECRET: ${AMADEUS_CLIENT_SECRET:-}
+      AMADEUS_AGENT_EMAIL: ${AMADEUS_AGENT_EMAIL:-}
+      AMADEUS_BOOKING_ENABLED: ${AMADEUS_BOOKING_ENABLED:-false}
       MAIL_FROM: ${MAIL_FROM:-StayHub <no-reply@stayhub.test>}
     command: ['node', 'api/server.js']
     healthcheck:

@@ -57,9 +57,27 @@ The web app listens on port 3000 and proxies `/api/*` to Express on port 4000. S
 
 ### Hotel directory
 
-**Hotel directory** searches a bundled Indonesia-wide snapshot of named OpenStreetMap objects tagged `tourism=hotel`. Search by hotel, address or nearby town, then open the source map. When the address lacks a city, the importer labels the nearest mapped city or town within approximately 50 km as nearby. Map entries can be incomplete or duplicated. Only properties with managed StayHub room inventory can be reserved.
+**Hotel directory** searches a bundled Indonesia-wide snapshot of named OpenStreetMap objects tagged `tourism=hotel`. Search by hotel, address or nearby town, then open the source map. When the address lacks a city, the importer labels the nearest mapped city or town within approximately 50 km as nearby. Map entries can be incomplete or duplicated. Use the date form to check offers for the visible listings.
 
 Run `npm run directory:refresh` from the repository root with network access and restart Express to update the snapshot. Two Overpass queries fetch properties and named towns. An incomplete response leaves the previous snapshot intact. The compressed directory is available at `/api/directory/download`. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+### Amadeus Enterprise hotel inventory
+
+Run `npm run db:migrate` and `npx prisma generate` after upgrading an existing installation. Configure the Express environment and restart the API. The integration targets the Enterprise travel host and requires access to Hotel List, Hotel Search and Hotel Booking. [Amadeus search APIs](https://developers.amadeus.com/enterprise/category/hotel/api/search-and-shopping) · [Booking APIs](https://developers.amadeus.com/enterprise/category/hotel/api/booking)
+
+| Variable                                        | Purpose                                                                                                         |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `AMADEUS_ENV`                                   | `test` uses the Enterprise sandbox. `production` selects live inventory.                                        |
+| `AMADEUS_CLIENT_ID` and `AMADEUS_CLIENT_SECRET` | Server-side Enterprise OAuth credentials issued for the selected environment                                    |
+| `AMADEUS_AGENT_EMAIL`                           | Travel agency contact for the order                                                                             |
+| `AMADEUS_BOOKING_ENABLED`                       | Defaults to `false`. Enable when the office is authorized to book using its IATA profile and `TRAVEL_AGENT_ID`. |
+
+1. Search by destination, set the dates and adult count, and select **Check availability**. Each page looks up at most 24 listings. Cached geocode searches match a single normalized hotel name within 250 metres. Ambiguous matches, provider errors and missing offers have distinct labels.
+2. Totals are for one room for the entire stay, in the returned currency. Only offers with an explicit `NONE` payment policy and no deposit, card or guarantee requirement can be submitted. Other rates remain view-only. The agency booking source comes from the connected office. Confirm that this payment method and request schema are supported by your Enterprise contract before enabling production.
+3. Sign in, review the terms, and enter lead guest details. The server verifies the signed ten-minute quote and retrieves the offer again before submitting a Hotel Order. A changed offer requires a fresh search. Production submission can create a real reservation payable at the property.
+4. **My trips** lists provider orders separately from locally managed inventory. The server records a unique request key and locks duplicate stays before submission. It never automatically retries an uncertain order. The agency must reconcile pending or uncertain orders, changes and cancellations with the provider. Partner reservations are excluded from local room occupancy, Midtrans charges and paid invoices.
+
+With both credentials empty, `AMADEUS_ENV=test` and `PAYMENT_MODE=mock`, **Preview demo rates** explicitly opts into synthetic examples for the current directory page. These simulations have no relationship to hotel inventory and never contact a supplier. A provider outage never switches an actual search to synthetic rates. The integration suite substitutes deterministic HTTP responses. Real API coverage and a successful provider reservation require a provisioned Enterprise account.
 
 ### Password recovery
 
@@ -112,6 +130,7 @@ tests/             Unit, PostgreSQL integration and browser suites
 ```mermaid
 erDiagram
     USER ||--o{ BOOKING : makes
+    USER ||--o{ DIRECTORY_ORDER : requests
     USER ||--o{ FAVORITE : saves
     HOTEL ||--o{ FAVORITE : appears_in
     HOTEL ||--o{ ROOM : contains

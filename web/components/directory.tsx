@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { MapPinned, MapPin, ExternalLink, Search, Hotel as HotelIcon } from 'lucide-react';
 import { api, displayDate } from '@/lib/api';
 import { Button } from './ui/button';
+import { DateSearch, RoomRates, type Dates, type Group, type Source } from './directory-rates';
+import './directory-rates.css';
 type Place = {
   id: string;
   name: string;
@@ -11,14 +13,54 @@ type Place = {
   address: string;
   nearby?: string;
 };
-type Results = { updated: string; total: number; page: number; pageSize: number; items: Place[] };
-export function Directory({ initialQuery = '' }: { initialQuery?: string }) {
+type Results = {
+  updated: string;
+  total: number;
+  page: number;
+  pageSize: number;
+  items: Place[];
+  source: Source;
+  demoAllowed: boolean;
+};
+export function Directory({
+  initialQuery = '',
+  initialPage = 1,
+  initialDates = null,
+}: {
+  initialQuery?: string;
+  initialPage?: number;
+  initialDates?: Dates | null;
+}) {
   const [term, setTerm] = useState(initialQuery),
     [q, setQ] = useState(initialQuery),
-    [page, setPage] = useState(1),
+    [page, setPage] = useState(initialPage),
     [data, setData] = useState<Results | null>(null),
     [error, setError] = useState(''),
     [retry, setRetry] = useState(0);
+  const [dates, setDates] = useState<Dates | null>(initialDates);
+  const [rates, setRates] = useState<Record<string, Group>>({});
+  const [rateError, setRateError] = useState('');
+  const returnQuery = new URLSearchParams({ q, page: String(page) });
+  if (dates) for (const [key, value] of Object.entries(dates)) returnQuery.set(key, String(value));
+  useEffect(() => {
+    let active = true;
+    setRates({});
+    setRateError('');
+    if (!data?.items.length || !dates) return;
+    api<Record<string, Group>>('/directory/offers', 'POST', {
+      ids: data.items.map((p) => p.id),
+      ...dates,
+    })
+      .then((groups) => {
+        if (active) setRates(groups);
+      })
+      .catch((e) => {
+        if (active) setRateError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [data, dates]);
   useEffect(() => {
     let active = true;
     setError('');
@@ -47,7 +89,7 @@ export function Directory({ initialQuery = '' }: { initialQuery?: string }) {
       </div>
       <h1>Hotel directory</h1>
       <p>
-        Explore locations on OpenStreetMap. For rates and availability,{' '}
+        Find hotels on OpenStreetMap or{' '}
         <a className="text-link" href="/">
           search bookable stays
         </a>
@@ -73,6 +115,17 @@ export function Directory({ initialQuery = '' }: { initialQuery?: string }) {
           Search
         </Button>
       </form>
+      {data && (
+        <DateSearch
+          source={data.source}
+          demoAllowed={data.demoAllowed}
+          initial={dates}
+          onSearch={(selection) => {
+            setRates({});
+            setDates(selection);
+          }}
+        />
+      )}
       {error ? (
         <div className="empty" role="alert">
           {error}
@@ -109,6 +162,18 @@ export function Directory({ initialQuery = '' }: { initialQuery?: string }) {
               </a>
             </small>
           </div>
+          {dates && (
+            <div className="directory-stay">
+              {dates.demo ? 'Simulation · ' : data.source === 'test' ? 'Amadeus test · ' : ''}
+              {displayDate(dates.checkIn)} – {displayDate(dates.checkOut)} · {dates.guests} adult
+              {dates.guests === 1 ? '' : 's'} · 1 room
+            </div>
+          )}
+          {rateError && (
+            <p role="alert" className="error">
+              {rateError}
+            </p>
+          )}
           {data.total === 0 ? (
             <div className="empty">Try another hotel name or a nearby town.</div>
           ) : (
@@ -138,6 +203,15 @@ export function Directory({ initialQuery = '' }: { initialQuery?: string }) {
                   >
                     View map <ExternalLink size={14} />
                   </a>
+                  {dates && !rateError && (
+                    <RoomRates
+                      key={place.id + returnQuery.toString()}
+                      group={rates[place.id]}
+                      dates={dates}
+                      name={place.name}
+                      pageQuery={returnQuery.toString()}
+                    />
+                  )}
                 </article>
               ))}
             </div>

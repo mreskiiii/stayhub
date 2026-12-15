@@ -28,18 +28,19 @@ enum PaymentStatus {
 }
 
 model User {
-  id             String     @id @default(cuid())
-  name           String
-  email          String     @unique
-  passwordHash   String
-  sessionVersion Int        @default(0)
-  resetDigest    String?    @unique
-  resetExpiresAt DateTime?
-  role           Role       @default(CUSTOMER)
-  active         Boolean    @default(true)
-  bookings       Booking[]
-  wishlist       Favorite[]
-  createdAt      DateTime   @default(now())
+  id              String           @id @default(cuid())
+  name            String
+  email           String           @unique
+  passwordHash    String
+  sessionVersion  Int              @default(0)
+  resetDigest     String?          @unique
+  resetExpiresAt  DateTime?
+  role            Role             @default(CUSTOMER)
+  active          Boolean          @default(true)
+  bookings        Booking[]
+  directoryOrders DirectoryOrder[]
+  wishlist        Favorite[]
+  createdAt       DateTime         @default(now())
 }
 
 model Hotel {
@@ -139,4 +140,41 @@ model Review {
   stars     Int
   comment   String
   createdAt DateTime @default(now())
+}
+
+enum OrderState {
+  SUBMITTING
+  PENDING
+  CONFIRMED
+  DECLINED
+  REVIEW
+  CANCELLED
+}
+
+model DirectoryOrder {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  requestKey   String
+  requestHash  String
+  stayKey      String?
+  source       String
+  placeId      String
+  hotelId      String
+  hotelName    String
+  room         String
+  checkIn      DateTime   @db.Date
+  checkOut     DateTime   @db.Date
+  guests       Int
+  currency     String
+  total        Decimal    @db.Decimal(18, 4)
+  policy       String
+  status       OrderState @default(SUBMITTING)
+  orderId      String?
+  confirmation String?
+  createdAt    DateTime   @default(now())
+
+  @@unique([userId, requestKey])
+  @@unique([userId, stayKey])
+  @@unique([source, orderId])
 }

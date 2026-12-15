@@ -263,7 +263,7 @@ export function Explore() {
             Browse all mapped hotels
             {detailQuery.get('q') ? ' near “' + detailQuery.get('q') + '”' : ' in Indonesia'}
           </Link>
-          <span>Locations only</span>
+          <span>Check partner availability</span>
         </div>
         {loading ? (
           <Skeleton />

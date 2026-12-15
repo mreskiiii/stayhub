@@ -124,11 +124,82 @@ const auth = {
   password: { type: 'string', format: 'password' },
 };
 endpoint('get', '/health', 'System', 'Check database connectivity', { publicRoute: true });
+endpoint(
+  'post',
+  '/directory/offers',
+  'Amadeus',
+  'Match up to 24 directory listings and get stay totals',
+  {
+    publicRoute: true,
+    body: object(
+      {
+        ids: { type: 'array', items: string, minItems: 1, maxItems: 24 },
+        checkIn: date,
+        checkOut: date,
+        guests: { type: 'integer', minimum: 1, maximum: 9 },
+        demo: bool,
+      },
+      ['ids', 'checkIn', 'checkOut', 'guests'],
+    ),
+    response: {
+      type: 'object',
+      additionalProperties: object(
+        {
+          state: { type: 'string', enum: ['available', 'unmatched', 'no-offer', 'error'] },
+          rates: array(
+            object(
+              {
+                room: string,
+                currency: string,
+                total: string,
+                bookable: bool,
+                policy: string,
+                paymentType: string,
+                quote: string,
+              },
+              ['room', 'currency', 'total', 'bookable'],
+            ),
+          ),
+        },
+        ['state'],
+      ),
+    },
+  },
+);
+endpoint('post', '/directory/orders', 'Amadeus', 'Recheck an offer and submit one reservation', {
+  header: 'Idempotency-Key',
+  code: 201,
+  body: object(
+    {
+      quote: string,
+      guest: object({
+        title: { type: 'string', enum: ['MR', 'MS', 'MRS'] },
+        firstName: string,
+        lastName: string,
+        phone: string,
+      }),
+    },
+    ['quote'],
+  ),
+});
+endpoint(
+  'get',
+  '/directory/orders',
+  'Amadeus',
+  'Read your directory bookings and provider references',
+  { response: array({ type: 'object' }) },
+);
+endpoint('post', '/directory/orders/{id}/cancel-demo', 'Amadeus', 'Cancel a local simulation', {
+  body: object({}),
+  code: 204,
+});
 endpoint('get', '/directory', 'Catalogue', 'Browse Indonesian hotel listings from OpenStreetMap', {
   publicRoute: true,
   query: { q: string, page: integer },
   response: object({
     updated: string,
+    source: { type: 'string', enum: ['offline', 'test', 'production'] },
+    demoAllowed: bool,
     total: integer,
     pageSize: integer,
     page: integer,
