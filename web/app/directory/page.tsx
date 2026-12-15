@@ -1,5 +1,4 @@
 import { Directory } from '@/components/directory';
-import './directory.css';
 export default async function DirectoryPage({
   searchParams,
 }: {
@@ -24,6 +23,7 @@ export default async function DirectoryPage({
       initialQuery={typeof q === 'string' ? q.slice(0, 120) : ''}
       initialPage={Number.isInteger(Number(page)) && Number(page) > 0 ? Number(page) : 1}
       initialDates={initialDates}
+      initialGuests={Number(guests) || 1}
     />
   );
 }

@@ -6,6 +6,7 @@ import request from 'supertest';
 import { today, DAY } from '../api/domain.js';
 
 Object.assign(process.env, {
+  NUITEE_API_KEY: '',
   AMADEUS_CLIENT_ID: randomUUID(),
   AMADEUS_CLIENT_SECRET: randomUUID(),
   AMADEUS_ENV: 'test',

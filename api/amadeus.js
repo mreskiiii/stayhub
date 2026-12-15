@@ -1,3 +1,5 @@
+import { matchHotel, resolveHotels } from './matching.js';
+export { matchHotel };
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Problem, requireValue, mode } from './config.js';
@@ -81,24 +83,6 @@ async function request(path, body, refresh = true) {
   requireValue(result?.data, 502, 'Amadeus returned an incomplete response.');
   return result.data;
 }
-const normalized = (name) =>
-  name
-    .normalize('NFKD')
-    .toLowerCase()
-    .replace(/\p{M}/gu, '')
-    .replace(/[^a-z0-9]/g, '');
-export function matchHotel(place, hotels) {
-  const name = normalized(place.name);
-  if (name.length < 4) return null;
-  const candidates = hotels.filter((h) => {
-    if (!h.geoCode || !/^[A-Z0-9]{8}$/.test(h.hotelId) || normalized(h.name || '') !== name)
-      return false;
-    const dLat = place.lat - h.geoCode.latitude,
-      dLon = (place.lon - h.geoCode.longitude) * Math.cos((place.lat * Math.PI) / 180);
-    return 111200 * Math.hypot(dLat, dLon) <= 250;
-  });
-  return candidates.length === 1 ? candidates[0].hotelId : null;
-}
 // Neighbouring listings share one radius lookup. Only verified IDs enter Hotel Search.
 const tiles = new Map();
 async function resolvePlace(place) {
@@ -176,26 +160,7 @@ function offers(group, stay) {
   return (group.offers || []).map((row) => parseOffer(row, stay)).filter(Boolean);
 }
 export async function searchAmadeus(places, stay) {
-  const results = {},
-    ids = new Map();
-  let position = 0;
-  async function worker() {
-    while (position < places.length) {
-      const place = places[position++];
-      try {
-        const id = await resolvePlace(place);
-        if (!id) {
-          results[place.id] = { state: 'unmatched' };
-          continue;
-        }
-        if (!ids.has(id)) ids.set(id, []);
-        ids.get(id).push(place);
-      } catch {
-        results[place.id] = { state: 'error' };
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: 3 }, worker));
+  const { results, ids } = await resolveHotels(places, resolvePlace);
   const hotelIds = [...ids.keys()];
   for (let i = 0; i < hotelIds.length; i += 20) {
     const batch = hotelIds.slice(i, i + 20);

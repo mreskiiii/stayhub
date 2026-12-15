@@ -61,6 +61,19 @@ The web app listens on port 3000 and proxies `/api/*` to Express on port 4000. S
 
 Run `npm run directory:refresh` from the repository root with network access and restart Express to update the snapshot. Two Overpass queries fetch properties and named towns. An incomplete response leaves the previous snapshot intact. The compressed directory is available at `/api/directory/download`. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
+### Nuitée Connect hotel inventory
+
+Destination searches on the home page include the national directory even when the curated collection has no matches. Dates and adult count carry over. Category, sort and budget apply to curated stays. Map listings alone provide no prices. Choose one partner at a time.
+
+1. Run `npm run db:migrate` and `npx prisma generate` with Express stopped. Create a [Nuitée Connect account](https://docs.nuitee.com/docs/faq). Keep your key in the API environment only. Leave both Amadeus credentials empty.
+2. Set `NUITEE_API_KEY` to your sandbox key and restart Express. The `sand_` and `sandbox_` prefixes select test mode. Use **Semarang**, dates within a 30-night stay and 1–9 adults. Availability is requested for one room, with Indonesian nationality and IDR pricing. Confirm that nationality at checkout.
+3. Set `NUITEE_BOOKING_ENABLED=true` and restart Express to enable eligible offers. Test with sandbox data and the [Nuitée Payment SDK](https://docs.nuitee.com/docs/user-payment). After authorization choose **Finish booking** in **My trips**. A redirect alone never confirms a room. Close an unpaid checkout only before authorization. Closing it cannot reverse a payment.
+4. Before going live verify the full workflow with your own account. A `prod_` key selects live inventory and requires provider activation with a valid card. Live checkout also requires an HTTPS `APP_ORIGIN`. Enabling live checkout can charge real payments and reserve real rooms. Review [current API pricing and usage limits](https://docs.nuitee.com/reference/api-pricing-usage-costs). Free core access is conditional on fair use and a 5,000 to 1 search-to-book ratio. Monitor usage in the provider dashboard.
+
+**How it works** — The server matches one normalized name within 250 metres using `/data/hotels`, caches identity lookups for an hour and requests fresh offers for the visible page with `/hotels/rates`. It skips the paid Places and price index APIs. An unmatched, ambiguous or unavailable property has no bookable rate. The app shows up to three rates per property. Offers with excluded fees or insufficient cancellation details are view-only.
+
+**Payment and recovery** — The API checks the signed offer and revalidates dates, room, price and cancellation terms through `/rates/prebook`. Only the initiating browser receives the payment SDK session. The hosted form handles card entry. The server uses its saved transaction reference for `/rates/book` and atomically claims the order once. Reconcile unresolved, pending or abandoned payments, changes and cancellations with Nuitée before retrying. Partner orders are separate from Midtrans, local occupancy and local invoices. Configure your reverse proxy to omit payment return query strings from logs. Automated tests use simulated provider responses and a simulated payment form. An account-backed end-to-end test is still required.
+
 ### Amadeus Enterprise hotel inventory
 
 Run `npm run db:migrate` and `npx prisma generate` after upgrading an existing installation. Configure the Express environment and restart the API. The integration targets the Enterprise travel host and requires access to Hotel List, Hotel Search and Hotel Booking. [Amadeus search APIs](https://developers.amadeus.com/enterprise/category/hotel/api/search-and-shopping) · [Booking APIs](https://developers.amadeus.com/enterprise/category/hotel/api/booking)
@@ -77,7 +90,7 @@ Run `npm run db:migrate` and `npx prisma generate` after upgrading an existing i
 3. Sign in, review the terms, and enter lead guest details. The server verifies the signed ten-minute quote and retrieves the offer again before submitting a Hotel Order. A changed offer requires a fresh search. Production submission can create a real reservation payable at the property.
 4. **My trips** lists provider orders separately from locally managed inventory. The server records a unique request key and locks duplicate stays before submission. It never automatically retries an uncertain order. The agency must reconcile pending or uncertain orders, changes and cancellations with the provider. Partner reservations are excluded from local room occupancy, Midtrans charges and paid invoices.
 
-With both credentials empty, `AMADEUS_ENV=test` and `PAYMENT_MODE=mock`, **Preview demo rates** explicitly opts into synthetic examples for the current directory page. These simulations have no relationship to hotel inventory and never contact a supplier. A provider outage never switches an actual search to synthetic rates. The integration suite substitutes deterministic HTTP responses. Real API coverage and a successful provider reservation require a provisioned Enterprise account.
+With all inventory credentials empty, `AMADEUS_ENV=test` and `PAYMENT_MODE=mock`, **Preview demo rates** explicitly opts into synthetic examples for the current directory page. These simulations have no relationship to hotel inventory and never contact a supplier. A provider outage never switches an actual search to synthetic rates. The integration suite substitutes deterministic HTTP responses. Live Amadeus inventory requires a provisioned Enterprise account.
 
 ### Password recovery
 

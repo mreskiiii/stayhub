@@ -11,6 +11,17 @@ export default {
   poweredByHeader: false,
   devIndicators: false,
   turbopack: { root },
+  async headers() {
+    return [
+      {
+        source: '/nuitee-return',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

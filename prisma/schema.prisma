@@ -143,6 +143,7 @@ model Review {
 }
 
 enum OrderState {
+  AWAITING_PAYMENT
   SUBMITTING
   PENDING
   CONFIRMED
@@ -170,6 +171,7 @@ model DirectoryOrder {
   total        Decimal    @db.Decimal(18, 4)
   policy       String
   status       OrderState @default(SUBMITTING)
+  checkout     Json?
   orderId      String?
   confirmation String?
   createdAt    DateTime   @default(now())

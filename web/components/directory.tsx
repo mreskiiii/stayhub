@@ -1,10 +1,11 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { MapPinned, MapPin, ExternalLink, Search, Hotel as HotelIcon } from 'lucide-react';
 import { api, displayDate } from '@/lib/api';
 import { Button } from './ui/button';
 import { DateSearch, RoomRates, type Dates, type Group, type Source } from './directory-rates';
 import './directory-rates.css';
+import '@/app/directory/directory.css';
 type Place = {
   id: string;
   name: string;
@@ -26,18 +27,28 @@ export function Directory({
   initialQuery = '',
   initialPage = 1,
   initialDates = null,
+  initialGuests = 1,
+  onClear,
 }: {
   initialQuery?: string;
   initialPage?: number;
   initialDates?: Dates | null;
+  initialGuests?: number;
+  onClear?: () => void;
 }) {
+  const heading = useRef<HTMLDivElement>(null);
+  const Wrapper = onClear ? 'section' : 'main';
   const [term, setTerm] = useState(initialQuery),
     [q, setQ] = useState(initialQuery),
     [page, setPage] = useState(initialPage),
     [data, setData] = useState<Results | null>(null),
     [error, setError] = useState(''),
     [retry, setRetry] = useState(0);
-  const [dates, setDates] = useState<Dates | null>(initialDates);
+  const [selection, setDates] = useState<Dates | null>(initialDates);
+  const dates =
+    selection && (selection.demo ? data?.demoAllowed : data && data.source !== 'offline')
+      ? selection
+      : null;
   const [rates, setRates] = useState<Record<string, Group>>({});
   const [rateError, setRateError] = useState('');
   const returnQuery = new URLSearchParams({ q, page: String(page) });
@@ -79,47 +90,65 @@ export function Directory({
   const pages = data ? Math.ceil(data.total / data.pageSize) : 0;
   function changePage(next: number) {
     setPage(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    heading.current?.scrollIntoView({ behavior: 'smooth' });
   }
   return (
-    <main className="container page directory">
-      <div className="kicker">
+    <Wrapper className={onClear ? 'directory inline-directory' : 'container page directory'}>
+      <div className="kicker" ref={heading} style={{ scrollMarginTop: 100 }}>
         <MapPinned size={17} />
         INDONESIA
       </div>
-      <h1>Hotel directory</h1>
-      <p>
-        Find hotels on OpenStreetMap or{' '}
-        <a className="text-link" href="/">
-          search bookable stays
-        </a>
-        .
-      </p>
-      <form
-        className="directory-search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setPage(1);
-          setQ(term.trim());
-        }}
-      >
-        <input
-          aria-label="Search the hotel directory"
-          placeholder="Hotel, city or nearby town"
-          value={term}
-          maxLength={120}
-          onChange={(e) => setTerm(e.target.value)}
-        />
-        <Button>
-          <Search size={17} />
-          Search
-        </Button>
-      </form>
-      {data && (
+      {onClear ? (
+        <div className="section-heading">
+          <h2>Hotels near {q}</h2>
+          <button className="text-link" onClick={onClear}>
+            Clear search
+          </button>
+        </div>
+      ) : (
+        <>
+          <h1>Hotel directory</h1>
+          <p>
+            Find hotels on OpenStreetMap or{' '}
+            <a className="text-link" href="/">
+              search bookable stays
+            </a>
+            .
+          </p>
+          <form
+            className="directory-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPage(1);
+              setQ(term.trim());
+            }}
+          >
+            <input
+              aria-label="Search the hotel directory"
+              placeholder="Hotel, city or nearby town"
+              value={term}
+              maxLength={120}
+              onChange={(e) => setTerm(e.target.value)}
+            />
+            <Button>
+              <Search size={17} />
+              Search
+            </Button>
+          </form>
+        </>
+      )}
+      {initialGuests > 9 && (
+        <p>
+          Partner offers cover one room for up to nine adults. Choose a smaller group to check
+          rates.
+        </p>
+      )}
+      {!!data?.items.length && (
         <DateSearch
           source={data.source}
           demoAllowed={data.demoAllowed}
-          initial={dates}
+          initial={selection}
+          initialGuests={initialGuests}
           onSearch={(selection) => {
             setRates({});
             setDates(selection);
@@ -139,7 +168,7 @@ export function Directory({
             <strong aria-live="polite">
               {data.total.toLocaleString('en-US')} hotel listings{q ? ' for “' + q + '”' : ''}
             </strong>
-            {q && (
+            {q && !onClear && (
               <button
                 className="text-link"
                 onClick={() => {
@@ -164,7 +193,13 @@ export function Directory({
           </div>
           {dates && (
             <div className="directory-stay">
-              {dates.demo ? 'Simulation · ' : data.source === 'test' ? 'Amadeus test · ' : ''}
+              {dates.demo
+                ? 'Simulation · '
+                : data.source === 'test'
+                  ? 'Amadeus test · '
+                  : data.source === 'nuitee-test'
+                    ? 'Nuitée test · '
+                    : ''}
               {displayDate(dates.checkIn)} – {displayDate(dates.checkOut)} · {dates.guests} adult
               {dates.guests === 1 ? '' : 's'} · 1 room
             </div>
@@ -207,6 +242,7 @@ export function Directory({
                     <RoomRates
                       key={place.id + returnQuery.toString()}
                       group={rates[place.id]}
+                      source={data.source}
                       dates={dates}
                       name={place.name}
                       pageQuery={returnQuery.toString()}
@@ -249,6 +285,6 @@ export function Directory({
           </p>
         </>
       )}
-    </main>
+    </Wrapper>
   );
 }

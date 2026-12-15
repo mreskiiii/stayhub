@@ -7,8 +7,11 @@ import { X, CalendarDays } from 'lucide-react';
 import { api, displayDate, addDays, today } from '@/lib/api';
 import { Button } from './ui/button';
 import { useSession } from './shell';
+import { NuiteePayment, CheckoutActions } from './nuitee-payment';
 
-export type Source = 'offline' | 'test' | 'production';
+export type Source = 'offline' | 'test' | 'production' | 'nuitee-test' | 'nuitee-live';
+const provider = (source: string) => (source.startsWith('nuitee-') ? 'Nuitée' : 'Amadeus');
+const isTest = (source: string) => source === 'test' || source === 'nuitee-test';
 export type Dates = { checkIn: string; checkOut: string; guests: number; demo: boolean };
 export type Rate = {
   quote?: string;
@@ -46,11 +49,13 @@ export function DateSearch({
   demoAllowed,
   onSearch,
   initial,
+  initialGuests,
 }: {
   source: Source;
   demoAllowed: boolean;
   onSearch: (dates: Dates) => void;
   initial: Dates | null;
+  initialGuests: number;
 }) {
   const [start, setStart] = useState(initial?.checkIn || addDays(today(), 1)),
     [end, setEnd] = useState(initial?.checkOut || addDays(today(), 2));
@@ -62,19 +67,18 @@ export function DateSearch({
         <strong>
           {offline
             ? 'Live rates unavailable'
-            : source === 'test'
-              ? 'Amadeus test inventory'
-              : 'Amadeus room offers'}
+            : provider(source) + (isTest(source) ? ' test inventory' : ' room offers')}
         </strong>
       </div>
       <p>
         {offline
           ? demoAllowed
-            ? 'Amadeus is not connected. Preview sample prices and simulate a booking without contacting a hotel.'
-            : 'Amadeus Enterprise access is required to retrieve rates.'
-          : source === 'test'
+            ? 'Preview sample prices and simulate a booking without contacting a hotel.'
+            : 'Live availability is not connected. You can still browse the map listings.'
+          : isTest(source)
             ? 'Sandbox prices and bookings are for testing only.'
             : 'One room per stay. Availability depends on the selected dates and the hotel’s participation.'}
+        {source.startsWith('nuitee-') && ' Rates are for Indonesian nationals.'}
       </p>
       {(!offline || demoAllowed) && (
         <form
@@ -116,7 +120,16 @@ export function DateSearch({
           </label>
           <label>
             Adults
-            <select name="guests" defaultValue={initial?.guests || 1}>
+            <select
+              name="guests"
+              required
+              defaultValue={initial?.guests || (initialGuests > 9 ? '' : initialGuests)}
+            >
+              {initialGuests > 9 && (
+                <option value="" disabled>
+                  Select 1–9
+                </option>
+              )}
               {Array.from({ length: 9 }, (_, i) => (
                 <option key={i}>{i + 1}</option>
               ))}
@@ -129,12 +142,14 @@ export function DateSearch({
   );
 }
 export function RoomRates({
+  source,
   group,
   dates,
   name,
   pageQuery,
 }: {
   group?: Group;
+  source: Source;
   dates: Dates;
   name: string;
   pageQuery: string;
@@ -152,7 +167,7 @@ export function RoomRates({
       <div className="rates">
         {
           {
-            unmatched: 'No verified Amadeus match',
+            unmatched: 'No verified ' + provider(source) + ' match',
             error: 'Could not retrieve rates. Try again.',
             'no-offer': 'No offer returned for this stay.',
           }[group.state]
@@ -166,15 +181,21 @@ export function RoomRates({
       {rates.map((rate, index) => (
         <div className="offer-row" key={index}>
           <div>
-            <span>{preview ? 'Demo rate' : rate.room}</span>
+            <span>
+              {preview
+                ? 'Demo rate'
+                : (isTest(source) ? 'Test rate · ' : 'Available · ') + rate.room}
+            </span>
             <strong>
               {amount(rate)} <small>total</small>
             </strong>
             {!rate.bookable && (
               <small>
-                {rate.paymentType === 'NONE'
-                  ? 'Booking access unavailable'
-                  : 'Additional payment arrangements required'}
+                {rate.paymentType === 'NUITEE_SDK'
+                  ? rate.policy + ' · Online checkout unavailable'
+                  : rate.paymentType === 'NONE'
+                    ? 'Booking access unavailable'
+                    : 'Additional payment arrangements required'}
               </small>
             )}
           </div>
@@ -194,12 +215,19 @@ export function RoomRates({
         </div>
       ))}
       {selected && (
-        <OrderDialog name={name} dates={dates} rate={selected} close={() => setSelected(null)} />
+        <OrderDialog
+          source={source}
+          name={name}
+          dates={dates}
+          rate={selected}
+          close={() => setSelected(null)}
+        />
       )}
     </div>
   );
 }
 function OrderDialog({
+  source,
   name,
   dates,
   rate,
@@ -209,7 +237,14 @@ function OrderDialog({
   dates: Dates;
   rate: Rate;
   close: () => void;
+  source: Source;
 }) {
+  const nuitee = source.startsWith('nuitee-');
+  const [payment, setPayment] = useState<{
+    id: string;
+    paymentSession: string;
+    policy: string;
+  } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null),
     key = useRef(''),
     router = useRouter();
@@ -226,12 +261,18 @@ function OrderDialog({
     key.current ||= crypto.randomUUID();
     const guest = dates.demo ? undefined : Object.fromEntries(new FormData(event.currentTarget));
     try {
-      const order = await api<Order>(
+      const order = await api<Order & { paymentSession?: string }>(
         '/directory/orders',
         'POST',
         { quote: rate.quote, guest },
         { 'Idempotency-Key': key.current },
       );
+      if (order.status === 'AWAITING_PAYMENT') {
+        if (order.paymentSession)
+          setPayment({ id: order.id, paymentSession: order.paymentSession, policy: order.policy });
+        else router.push('/trips');
+        return;
+      }
       if (order.status === 'DECLINED') {
         setError('The provider declined the reservation. Check the dates and search again.');
         return;
@@ -260,76 +301,111 @@ function OrderDialog({
         else close();
       }}
     >
-      <form className="stack" onSubmit={submit}>
-        <div className="section-heading">
-          <strong>{dates.demo ? 'Booking simulation' : 'Review reservation'}</strong>
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={submitting}
-            aria-label="Close"
-            onClick={close}
-          >
-            <X size={17} />
-          </button>
-        </div>
-        <h2 id="order-heading">{name}</h2>
-        <div>
-          {displayDate(dates.checkIn)} – {displayDate(dates.checkOut)} · {dates.guests} adult
-          {dates.guests === 1 ? '' : 's'}
-          <p>{rate.room}</p>
-        </div>
-        <div className="summary-line">
-          <span>Stay total</span>
-          <strong>{amount(rate)}</strong>
-        </div>
-        <p>{rate.policy}</p>
-        {!dates.demo && (
-          <>
-            <p>
-              Pay at the property. Your account email and the lead guest’s details will be sent to
-              Amadeus.
+      {payment ? (
+        <NuiteePayment {...payment} sandbox={isTest(source)} name={name} amount={amount(rate)} />
+      ) : (
+        <form className="stack" onSubmit={submit}>
+          <div className="section-heading">
+            <strong>
+              {dates.demo
+                ? 'Booking simulation'
+                : isTest(source)
+                  ? 'Test reservation'
+                  : 'Review reservation'}
+            </strong>
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={submitting}
+              aria-label="Close"
+              onClick={close}
+            >
+              <X size={17} />
+            </button>
+          </div>
+          <h2 id="order-heading">{name}</h2>
+          <div>
+            {displayDate(dates.checkIn)} – {displayDate(dates.checkOut)} · {dates.guests} adult
+            {dates.guests === 1 ? '' : 's'}
+            <p>{rate.room}</p>
+          </div>
+          <div className="summary-line">
+            <span>Stay total</span>
+            <strong>{amount(rate)}</strong>
+          </div>
+          <p>{rate.policy}</p>
+          {!dates.demo && (
+            <>
+              {nuitee ? (
+                <>
+                  <p>
+                    Nuitée will receive your name and account email to process the reservation.{' '}
+                    {isTest(source)
+                      ? 'Use test data only. No real room will be booked.'
+                      : 'Payment is handled by Nuitée.'}
+                  </p>
+                  <label>
+                    <input type="checkbox" name="nationality" value="ID" required /> I confirm the
+                    lead guest is an Indonesian national.
+                  </label>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Pay at the property. Your account email and the lead guest’s details will be
+                    sent to Amadeus.
+                  </p>
+                  <label>
+                    Title
+                    <select name="title">
+                      <option>MR</option>
+                      <option>MS</option>
+                      <option>MRS</option>
+                    </select>
+                  </label>
+                </>
+              )}
+              <div className="pair">
+                <label>
+                  First name
+                  <input required name="firstName" maxLength={60} autoComplete="given-name" />
+                </label>
+                <label>
+                  Last name
+                  <input required name="lastName" maxLength={60} autoComplete="family-name" />
+                </label>
+              </div>
+              {!nuitee && (
+                <label>
+                  Phone with country code
+                  <input
+                    type="tel"
+                    name="phone"
+                    required
+                    placeholder="+628123456789"
+                    pattern="[+][1-9][0-9]{7,14}"
+                    autoComplete="tel"
+                  />
+                </label>
+              )}
+            </>
+          )}
+          {error && (
+            <p role="alert" className="error">
+              {error}
             </p>
-            <label>
-              Title
-              <select name="title">
-                <option>MR</option>
-                <option>MS</option>
-                <option>MRS</option>
-              </select>
-            </label>
-            <div className="pair">
-              <label>
-                First name
-                <input required name="firstName" maxLength={60} autoComplete="given-name" />
-              </label>
-              <label>
-                Last name
-                <input required name="lastName" maxLength={60} autoComplete="family-name" />
-              </label>
-            </div>
-            <label>
-              Phone with country code
-              <input
-                type="tel"
-                name="phone"
-                required
-                placeholder="+628123456789"
-                pattern="[+][1-9][0-9]{7,14}"
-                autoComplete="tel"
-              />
-            </label>
-          </>
-        )}
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <Button disabled={submitting}>
-          {submitting ? 'Submitting…' : dates.demo ? 'Confirm demo booking' : 'Confirm booking'}
-        </Button>
-      </form>
+          )}
+          <Button disabled={submitting}>
+            {submitting
+              ? 'Submitting…'
+              : dates.demo
+                ? 'Confirm demo booking'
+                : nuitee
+                  ? 'Recheck price and continue'
+                  : 'Confirm booking'}
+          </Button>
+        </form>
+      )}
     </dialog>
   );
 }
@@ -340,17 +416,27 @@ export function DirectoryTrips({
   orders: Order[];
   reload: () => Promise<void>;
 }) {
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (id.startsWith('order-') && document.getElementById(id)) {
+      document.getElementById(id)?.scrollIntoView();
+      history.replaceState(history.state, '', location.pathname);
+    }
+  }, [orders]);
   return (
     <div className="stack">
       {orders.map((order) => (
-        <article className="panel stack" key={order.id}>
+        <article
+          className="panel stack"
+          id={'order-' + order.id}
+          key={order.id}
+          style={{ scrollMarginTop: 100 }}
+        >
           <div className="row">
             <span className="badge">
               {order.source === 'demo'
                 ? 'SIMULATION'
-                : order.source === 'test'
-                  ? 'AMADEUS TEST'
-                  : 'AMADEUS'}
+                : provider(order.source).toUpperCase() + (isTest(order.source) ? ' TEST' : '')}
             </span>
             <strong>{order.status.replaceAll('_', ' ')}</strong>
           </div>
@@ -366,7 +452,14 @@ export function DirectoryTrips({
           ) : (
             <>
               <p>{order.policy}</p>
-              {order.orderId && <p>Amadeus reference · {order.orderId}</p>}
+              {order.status === 'AWAITING_PAYMENT' && (
+                <CheckoutActions id={order.id} reload={reload} />
+              )}
+              {order.orderId && (
+                <p>
+                  {provider(order.source)} reference · {order.orderId}
+                </p>
+              )}
               {order.confirmation && <p>Hotel confirmation · {order.confirmation}</p>}
               {['REVIEW', 'PENDING', 'SUBMITTING'].includes(order.status) && (
                 <p>
@@ -376,7 +469,10 @@ export function DirectoryTrips({
               )}
               {order.status === 'CONFIRMED' && (
                 <small>
-                  Pay at the property. Contact the booking agency for changes or cancellation.
+                  {isTest(order.source)
+                    ? 'Test only. No real reservation.'
+                    : (order.source === 'production' ? 'Pay at the property. ' : '') +
+                      'Contact the booking agency for changes or cancellation.'}
                 </small>
               )}
             </>

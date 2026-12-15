@@ -1,3 +1,14 @@
+.inline-directory {
+  margin-top: 28px;
+  overflow-wrap: anywhere;
+}
+.inline-directory .section-heading {
+  margin: 8px 0 18px;
+  flex-wrap: wrap;
+}
+.inline-directory .section-heading button {
+  white-space: nowrap;
+}
 .directory > h1 {
   margin-bottom: 12px;
 }

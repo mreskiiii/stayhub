@@ -43,6 +43,8 @@ services:
       AMADEUS_CLIENT_SECRET: ${AMADEUS_CLIENT_SECRET:-}
       AMADEUS_AGENT_EMAIL: ${AMADEUS_AGENT_EMAIL:-}
       AMADEUS_BOOKING_ENABLED: ${AMADEUS_BOOKING_ENABLED:-false}
+      NUITEE_API_KEY: ${NUITEE_API_KEY:-}
+      NUITEE_BOOKING_ENABLED: ${NUITEE_BOOKING_ENABLED:-false}
       MAIL_FROM: ${MAIL_FROM:-StayHub <no-reply@stayhub.test>}
     command: ['node', 'api/server.js']
     healthcheck:

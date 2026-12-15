@@ -127,7 +127,7 @@ endpoint('get', '/health', 'System', 'Check database connectivity', { publicRout
 endpoint(
   'post',
   '/directory/offers',
-  'Amadeus',
+  'Directory reservations',
   'Match up to 24 directory listings and get stay totals',
   {
     publicRoute: true,
@@ -166,33 +166,67 @@ endpoint(
     },
   },
 );
-endpoint('post', '/directory/orders', 'Amadeus', 'Recheck an offer and submit one reservation', {
-  header: 'Idempotency-Key',
-  code: 201,
-  body: object(
-    {
-      quote: string,
-      guest: object({
-        title: { type: 'string', enum: ['MR', 'MS', 'MRS'] },
-        firstName: string,
-        lastName: string,
-        phone: string,
-      }),
-    },
-    ['quote'],
-  ),
-});
+endpoint(
+  'post',
+  '/directory/orders',
+  'Directory reservations',
+  'Recheck an offer and submit one reservation',
+  {
+    header: 'Idempotency-Key',
+    code: 201,
+    body: object(
+      {
+        quote: string,
+        guest: object(
+          {
+            title: { type: 'string', enum: ['MR', 'MS', 'MRS'] },
+            firstName: string,
+            lastName: string,
+            phone: string,
+            nationality: {
+              type: 'string',
+              enum: ['ID'],
+              description: 'Nuitée requires ID. Amadeus requires phone and title.',
+            },
+          },
+          ['firstName', 'lastName'],
+        ),
+      },
+      ['quote'],
+    ),
+  },
+);
 endpoint(
   'get',
   '/directory/orders',
-  'Amadeus',
+  'Directory reservations',
   'Read your directory bookings and provider references',
   { response: array({ type: 'object' }) },
 );
-endpoint('post', '/directory/orders/{id}/cancel-demo', 'Amadeus', 'Cancel a local simulation', {
-  body: object({}),
-  code: 204,
-});
+endpoint(
+  'post',
+  '/directory/orders/{id}/cancel-demo',
+  'Directory reservations',
+  'Cancel a local simulation',
+  {
+    body: object({}),
+    code: 204,
+  },
+);
+endpoint(
+  'post',
+  '/directory/orders/{id}/complete',
+  'Directory reservations',
+  'Complete a Nuitée checkout using its stored payment reference',
+  { body: object({}) },
+);
+endpoint(
+  'post',
+  '/directory/orders/{id}/abandon',
+  'Directory reservations',
+  'Close an unfinished Nuitée checkout',
+  { body: object({}), code: 204 },
+);
 endpoint('get', '/directory', 'Catalogue', 'Browse Indonesian hotel listings from OpenStreetMap', {
   publicRoute: true,
   query: { q: string, page: integer },

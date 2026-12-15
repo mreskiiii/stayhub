@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { z } from 'zod';
 import { orderRoutes } from './directory-orders.js';
-import { source, demoAllowed } from './amadeus.js';
+import { source, demoAllowed } from './inventory.js';
 const snapshot = readFileSync(new URL('./data/indonesia.json.gz', import.meta.url));
 const data = JSON.parse(gunzipSync(snapshot).toString('utf8'));
 const normalize = (value) =>

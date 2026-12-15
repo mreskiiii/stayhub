@@ -5,7 +5,10 @@ import { z } from 'zod';
 import { db, secret, requireValue, Problem } from './config.js';
 import { signedIn } from './auth.js';
 import { stay } from './domain.js';
-import { source, demoAllowed, demoRate, searchAmadeus, recheck, submitOrder } from './amadeus.js';
+import { Prisma } from '@prisma/client';
+import { demoRate, recheck, submitOrder } from './amadeus.js';
+import { source, demoAllowed, searchRates } from './inventory.js';
+import { nuiteeSource, prepareCheckout, completeCheckout } from './nuitee.js';
 const searchInput = z.object({
   ids: z.array(z.string().max(60)).min(1).max(24),
   demo: z.boolean().default(false),
@@ -73,13 +76,13 @@ export function orderRoutes(router, places) {
     requireValue(
       demo ? demoAllowed : source !== 'offline',
       503,
-      'Amadeus is not configured for this environment.',
+      'This inventory source is unavailable.',
     );
     const selected = [...new Set(ids)].map((id) => places.get(id));
     requireValue(selected.every(Boolean), 400, 'Unknown directory listing.');
     const results = demo
       ? Object.fromEntries(selected.map((p) => [p.id, demoRate(p, dates)]))
-      : await searchAmadeus(selected, dates);
+      : await searchRates(selected, dates);
     for (const place of selected) {
       const group = results[place.id];
       if (group.rates)
@@ -120,8 +123,16 @@ export function orderRoutes(router, places) {
       'Offer source changed. Search again.',
     );
     const dates = stay.parse(quote);
-    const guest = demo ? null : guestInput.parse(req.body.guest);
-    if (!demo) await recheck(quote);
+    const guest = demo
+      ? null
+      : nuiteeSource
+        ? guestInput
+            .pick({ firstName: true, lastName: true })
+            .extend({ nationality: z.literal('ID') })
+            .parse(req.body.guest)
+        : guestInput.parse(req.body.guest);
+    const checkout = nuiteeSource ? await prepareCheckout(quote) : null;
+    if (!demo && !checkout) await recheck(quote);
     const { hotelId, hotelName, placeId, room, policy, currency, total } = quote;
     const stayKey = digest([quote.source, hotelId, dates.checkIn, dates.checkOut]);
     let record;
@@ -142,13 +153,32 @@ export function orderRoutes(router, places) {
           checkOut: new Date(dates.checkOut),
           currency,
           total,
-          policy,
+          policy: checkout?.terms ? policy + '\n' + checkout.terms : policy,
+          ...(checkout && {
+            status: 'AWAITING_PAYMENT',
+            checkout: {
+              prebookId: checkout.prebookId,
+              transactionId: checkout.transactionId,
+              firstName: guest.firstName,
+              lastName: guest.lastName,
+            },
+          }),
         },
       });
     } catch (e) {
       if (e.code === 'P2002')
         throw new Problem(409, 'A reservation already exists for this stay. Check My trips.');
       throw e;
+    }
+    if (checkout) {
+      // The one-time SDK client secret is returned only to the initiating browser.
+      return res.status(201).json({
+        id: record.id,
+        status: record.status,
+        policy: record.policy,
+        source: record.source,
+        paymentSession: checkout.secretKey,
+      });
     }
     let update;
     try {
@@ -165,6 +195,50 @@ export function orderRoutes(router, places) {
       select: publicOrder,
     });
     res.status(order.status === 'CONFIRMED' ? 201 : 202).json(order);
+  });
+  router.post('/directory/orders/:id/complete', signedIn, limit, async (req, res) => {
+    const where = { id: req.params.id, userId: req.user.id };
+    const record = await db.directoryOrder.findFirst({ where });
+    requireValue(
+      record && nuiteeSource && record.source === nuiteeSource,
+      404,
+      'Checkout not found.',
+    );
+    // The redirect is untrusted. Only the provider can confirm the stored transaction.
+    const claimed = await db.directoryOrder.updateMany({
+      where: { ...where, status: 'AWAITING_PAYMENT' },
+      data: { status: 'SUBMITTING' },
+    });
+    if (!claimed.count)
+      return res.json(await db.directoryOrder.findFirst({ where, select: publicOrder }));
+    let update;
+    try {
+      update = await completeCheckout(record, req.user.email);
+    } catch {
+      // A timeout may mean payment or reservation succeeded. Do not automatically retry.
+      update = { status: 'REVIEW' };
+    }
+    res.json(
+      await db.directoryOrder.update({
+        where: { id: record.id },
+        data: {
+          ...update,
+          checkout: {
+            prebookId: record.checkout.prebookId,
+            transactionId: record.checkout.transactionId,
+          },
+        },
+        select: publicOrder,
+      }),
+    );
+  });
+  router.post('/directory/orders/:id/abandon', signedIn, async (req, res) => {
+    const updated = await db.directoryOrder.updateMany({
+      where: { id: req.params.id, userId: req.user.id, status: 'AWAITING_PAYMENT' },
+      data: { status: 'CANCELLED', stayKey: null, checkout: Prisma.DbNull },
+    });
+    requireValue(updated.count, 409, 'Checkout already closed. Check My trips.');
+    res.sendStatus(204);
   });
   router.post('/directory/orders/:id/cancel-demo', signedIn, async (req, res) => {
     const order = await db.directoryOrder.updateMany({

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api, Hotel, addDays, today } from '@/lib/api';
 import { HotelCard } from './hotel-card';
+import { Directory } from './directory';
 import { Skeleton } from './shell';
 import { Button } from './ui/button';
 import Link from 'next/link';
@@ -84,6 +85,23 @@ export function Explore() {
   }
   const current = slides[slide],
     detailQuery = new URLSearchParams(criteria);
+  const destination = detailQuery.get('q') || '';
+  const adults = Number(detailQuery.get('guests') || 1);
+  const showCollection =
+    !destination ||
+    hotels.length > 0 ||
+    loading ||
+    error ||
+    filters ||
+    price ||
+    category !== 'All stays';
+  function clearSearch() {
+    setCriteria('');
+    setQ('');
+    setArrival('');
+    setDeparture('');
+    setGuests('1');
+  }
   return (
     <main>
       <section className="hero" aria-label="Discover Indonesian hotels">
@@ -131,6 +149,7 @@ export function Explore() {
               Destination
               <input
                 placeholder="Where are you going?"
+                maxLength={120}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -188,102 +207,119 @@ export function Explore() {
         </form>
       </div>
       <section className="container collection" ref={collection}>
-        <div className="section-heading">
-          <div>
-            <div className="kicker">
-              <i /> CURATED STAYS
-            </div>
-            <h2>The hotel collection</h2>
-          </div>
-          <button
-            className={'filter btn btn-outline ' + (filters ? 'selected' : '')}
-            onClick={() => setFilters(!filters)}
-            aria-expanded={filters}
-          >
-            <SlidersHorizontal size={16} />
-            Filters
-          </button>
-        </div>
-        <div className="collection-tools">
-          <div className="chips">
-            {styles.map(({ name, Icon }) => (
+        {showCollection && (
+          <>
+            <div className="section-heading">
+              <div>
+                <div className="kicker">
+                  <i /> CURATED STAYS
+                </div>
+                <h2>The hotel collection</h2>
+              </div>
               <button
-                aria-pressed={category === name}
-                className={category === name ? 'chip selected' : 'chip'}
-                key={name}
-                onClick={() => setCategory(name)}
+                className={'filter btn btn-outline ' + (filters ? 'selected' : '')}
+                onClick={() => setFilters(!filters)}
+                aria-expanded={filters}
               >
-                <Icon size={15} />
-                {name}
+                <SlidersHorizontal size={16} />
+                Filters
               </button>
-            ))}
-          </div>
-          <label className="sort">
-            Sort by{' '}
-            <select aria-label="Sort hotels" value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="featured">Featured</option>
-              <option value="price">Lowest price</option>
-              <option value="rating">Top rated</option>
-            </select>
-            <ChevronDown size={14} />
-          </label>
-        </div>
-        {filters && (
-          <div className="filter-box">
-            <label>
-              Nightly budget
-              <select value={price} onChange={(e) => setPrice(e.target.value)}>
-                <option value="">Any price</option>
-                <option value="1500000">Up to Rp 1.500.000</option>
-                <option value="2000000">Up to Rp 2.000.000</option>
-                <option value="2500000">Up to Rp 2.500.000</option>
-              </select>
-            </label>
-          </div>
+            </div>
+            <div className="collection-tools">
+              <div className="chips">
+                {styles.map(({ name, Icon }) => (
+                  <button
+                    aria-pressed={category === name}
+                    className={category === name ? 'chip selected' : 'chip'}
+                    key={name}
+                    onClick={() => setCategory(name)}
+                  >
+                    <Icon size={15} />
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <label className="sort">
+                Sort by{' '}
+                <select
+                  aria-label="Sort hotels"
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                >
+                  <option value="featured">Featured</option>
+                  <option value="price">Lowest price</option>
+                  <option value="rating">Top rated</option>
+                </select>
+                <ChevronDown size={14} />
+              </label>
+            </div>
+            {filters && (
+              <div className="filter-box">
+                <label>
+                  Nightly budget
+                  <select value={price} onChange={(e) => setPrice(e.target.value)}>
+                    <option value="">Any price</option>
+                    <option value="1500000">Up to Rp 1.500.000</option>
+                    <option value="2000000">Up to Rp 2.000.000</option>
+                    <option value="2500000">Up to Rp 2.500.000</option>
+                  </select>
+                </label>
+              </div>
+            )}
+            {criteria && !loading && (
+              <div className="results-info">
+                {hotels.length} curated stays match your search{' '}
+                <button onClick={clearSearch}>Clear search</button>
+              </div>
+            )}
+            {!destination && (
+              <div className="directory-prompt">
+                <MapPin size={17} />
+                <Link href={'/directory?' + detailQuery}>
+                  Browse all mapped hotels in Indonesia
+                </Link>
+                <span>Check partner availability</span>
+              </div>
+            )}
+            {loading ? (
+              <Skeleton />
+            ) : error ? (
+              <div className="empty" role="alert">
+                {error}
+                <Button onClick={() => setRetry(retry + 1)}>Try again</Button>
+              </div>
+            ) : hotels.length ? (
+              <div className="cards">
+                {hotels.map((h) => (
+                  <HotelCard key={h.id} hotel={h} query={'?' + detailQuery} />
+                ))}
+              </div>
+            ) : (
+              <div className="empty">
+                <LocateFixed />
+                <h2>No matching stays</h2>
+                <p>Try another destination, budget or date range.</p>
+              </div>
+            )}
+          </>
         )}
-        {criteria && (
-          <div className="results-info">
-            {hotels.length} stays match your search{' '}
-            <button
-              onClick={() => {
-                setCriteria('');
-                setQ('');
-                setArrival('');
-                setDeparture('');
-                setGuests('1');
-              }}
-            >
-              Clear search
-            </button>
-          </div>
-        )}
-        <div className="directory-prompt">
-          <MapPin size={17} />
-          <Link href={'/directory?q=' + encodeURIComponent(detailQuery.get('q') || '')}>
-            Browse all mapped hotels
-            {detailQuery.get('q') ? ' near “' + detailQuery.get('q') + '”' : ' in Indonesia'}
-          </Link>
-          <span>Check partner availability</span>
-        </div>
-        {loading ? (
-          <Skeleton />
-        ) : error ? (
-          <div className="empty" role="alert">
-            {error}
-            <Button onClick={() => setRetry(retry + 1)}>Try again</Button>
-          </div>
-        ) : hotels.length ? (
-          <div className="cards">
-            {hotels.map((h) => (
-              <HotelCard key={h.id} hotel={h} query={'?' + detailQuery} />
-            ))}
-          </div>
-        ) : (
-          <div className="empty">
-            <LocateFixed />
-            <h2>No matching stays</h2>
-            <p>Try another destination, budget or date range.</p>
-          </div>
+        {destination && (
+          <Directory
+            key={criteria}
+            initialQuery={destination}
+            onClear={clearSearch}
+            initialGuests={adults}
+            initialDates={
+              detailQuery.has('checkIn') && adults <= 9
+                ? {
+                    checkIn: detailQuery.get('checkIn')!,
+                    checkOut: detailQuery.get('checkOut')!,
+                    guests: adults,
+                    demo: false,
+                  }
+                : null
+            }
+          />
         )}
       </section>
     </main>
