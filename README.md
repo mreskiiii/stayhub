@@ -39,6 +39,10 @@ npm run dev
 
 The web app listens on port 3000 and proxies `/api/*` to Express on port 4000. Set `API_ORIGIN` before building when the API runs on a different host. For an optimized build, run `npm run build`, then run `npm run start:api` and `npm run start:web` in separate terminals.
 
+### Restart a local Windows build
+
+After the native setup and `npm run build`, double-click `Start-StayHub.cmd` in the repository root. It starts missing services in the background, checks the Express API and the Next.js proxy, and writes logs under `.local/`. Start your PostgreSQL service first unless you already have the optional local Windows cluster in `.local/pgdata` on port 55439 with its embedded tools. The launcher reuses that cluster and does not initialize, migrate or seed a database. Rebuild after code changes. For Docker installations use `docker compose up -d`.
+
 ### Configuration
 
 | Variable              | Purpose                                                                                     |
