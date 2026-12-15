@@ -4,7 +4,7 @@ export default async function DirectoryPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const { q, page, checkIn, checkOut, guests, demo } = await searchParams;
+  const { q, page, checkIn, checkOut, guests, demo, sort } = await searchParams;
   const validDate = (value: string | undefined) =>
     typeof value === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -23,6 +23,7 @@ export default async function DirectoryPage({
       initialQuery={typeof q === 'string' ? q.slice(0, 120) : ''}
       initialPage={Number.isInteger(Number(page)) && Number(page) > 0 ? Number(page) : 1}
       initialDates={initialDates}
+      initialSort={sort === 'name' ? 'name' : 'price'}
       initialGuests={Number(guests) || 1}
     />
   );

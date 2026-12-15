@@ -1,9 +1,23 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { MapPinned, MapPin, ExternalLink, Search, Hotel as HotelIcon } from 'lucide-react';
+import {
+  ChevronDown,
+  MapPinned,
+  MapPin,
+  ExternalLink,
+  Search,
+  Hotel as HotelIcon,
+} from 'lucide-react';
 import { api, displayDate } from '@/lib/api';
 import { Button } from './ui/button';
-import { DateSearch, RoomRates, type Dates, type Group, type Source } from './directory-rates';
+import {
+  DateSearch,
+  RoomRates,
+  type Dates,
+  type Group,
+  type Rate,
+  type Source,
+} from './directory-rates';
 import './directory-rates.css';
 import '@/app/directory/directory.css';
 type Place = {
@@ -23,17 +37,27 @@ type Results = {
   source: Source;
   demoAllowed: boolean;
 };
+// Group currencies instead of comparing amounts without a conversion rate.
+function compareRates(a?: Rate, b?: Rate) {
+  if (!a || !b) return Number(!a) - Number(!b);
+  if (a.currency === b.currency) return Number(a.total) - Number(b.total);
+  if (a.currency === 'IDR') return -1;
+  if (b.currency === 'IDR') return 1;
+  return a.currency.localeCompare(b.currency);
+}
 export function Directory({
   initialQuery = '',
   initialPage = 1,
   initialDates = null,
   initialGuests = 1,
+  initialSort = 'price',
   onClear,
 }: {
   initialQuery?: string;
   initialPage?: number;
   initialDates?: Dates | null;
   initialGuests?: number;
+  initialSort?: 'price' | 'name';
   onClear?: () => void;
 }) {
   const heading = useRef<HTMLDivElement>(null);
@@ -41,17 +65,27 @@ export function Directory({
   const [term, setTerm] = useState(initialQuery),
     [q, setQ] = useState(initialQuery),
     [page, setPage] = useState(initialPage),
-    [data, setData] = useState<Results | null>(null),
+    [result, setResult] = useState<{ query: string; data: Results } | null>(null),
     [error, setError] = useState(''),
     [retry, setRetry] = useState(0);
   const [selection, setDates] = useState<Dates | null>(initialDates);
+  const [sort, setSort] = useState(initialSort);
+  const params = new URLSearchParams({ q, page: String(page) });
+  if (selection?.demo && sort === 'price') {
+    params.set('sort', 'demo-price');
+    params.set('checkIn', selection.checkIn);
+    params.set('checkOut', selection.checkOut);
+    params.set('guests', String(selection.guests));
+  }
+  const query = params.toString();
+  const data = result?.query === query ? result.data : null;
   const dates =
     selection && (selection.demo ? data?.demoAllowed : data && data.source !== 'offline')
       ? selection
       : null;
   const [rates, setRates] = useState<Record<string, Group>>({});
   const [rateError, setRateError] = useState('');
-  const returnQuery = new URLSearchParams({ q, page: String(page) });
+  const returnQuery = new URLSearchParams({ q, page: String(page), sort });
   if (dates) for (const [key, value] of Object.entries(dates)) returnQuery.set(key, String(value));
   useEffect(() => {
     let active = true;
@@ -63,7 +97,9 @@ export function Directory({
       ...dates,
     })
       .then((groups) => {
-        if (active) setRates(groups);
+        if (!active) return;
+        for (const group of Object.values(groups)) group.rates?.sort(compareRates);
+        setRates(groups);
       })
       .catch((e) => {
         if (active) setRateError(e.message);
@@ -75,10 +111,9 @@ export function Directory({
   useEffect(() => {
     let active = true;
     setError('');
-    setData(null);
-    api<Results>('/directory?' + new URLSearchParams({ q, page: String(page) }))
+    api<Results>('/directory?' + query)
       .then((result) => {
-        if (active) setData(result);
+        if (active) setResult({ query, data: result });
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -86,7 +121,11 @@ export function Directory({
     return () => {
       active = false;
     };
-  }, [page, q, retry]);
+  }, [query, retry]);
+  const items = [...(data?.items ?? [])];
+  if (sort === 'price' && dates) {
+    items.sort((a, b) => compareRates(rates[a.id]?.rates?.[0], rates[b.id]?.rates?.[0]));
+  }
   const pages = data ? Math.ceil(data.total / data.pageSize) : 0;
   function changePage(next: number) {
     setPage(next);
@@ -150,6 +189,7 @@ export function Directory({
           initial={selection}
           initialGuests={initialGuests}
           onSearch={(selection) => {
+            if (selection.demo && sort === 'price') setPage(1);
             setRates({});
             setDates(selection);
           }}
@@ -191,6 +231,36 @@ export function Directory({
               </a>
             </small>
           </div>
+          {items.length > 0 && (data.demoAllowed || data.source !== 'offline') && (
+            <div className="directory-sort">
+              <label className="sort">
+                Sort by
+                <select
+                  aria-label="Sort directory hotels"
+                  value={sort}
+                  onChange={(event) => {
+                    if (dates?.demo) setPage(1);
+                    setSort(event.target.value === 'name' ? 'name' : 'price');
+                  }}
+                >
+                  <option value="price">Lowest price</option>
+                  <option value="name">Name (A–Z)</option>
+                </select>
+                <ChevronDown size={14} />
+              </label>
+              {sort === 'price' && (
+                <small>
+                  {!dates
+                    ? data.demoAllowed
+                      ? 'Preview demo rates to sort by price.'
+                      : 'Check availability to sort by price.'
+                    : dates.demo
+                      ? 'Lowest demo total across all results.'
+                      : 'Lowest stay total on this page, grouped by currency.'}
+                </small>
+              )}
+            </div>
+          )}
           {dates && (
             <div className="directory-stay">
               {dates.demo
@@ -213,7 +283,7 @@ export function Directory({
             <div className="empty">Try another hotel name or a nearby town.</div>
           ) : (
             <div className="directory-list">
-              {data.items.map((place) => (
+              {items.map((place) => (
                 <article key={place.id}>
                   <div className="directory-symbol">
                     <HotelIcon size={22} />

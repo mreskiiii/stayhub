@@ -229,10 +229,25 @@ endpoint(
 );
 endpoint('get', '/directory', 'Catalogue', 'Browse Indonesian hotel listings from OpenStreetMap', {
   publicRoute: true,
-  query: { q: string, page: integer },
+  query: {
+    q: string,
+    page: integer,
+    sort: {
+      type: 'string',
+      enum: ['name', 'demo-price'],
+      description:
+        'Demo price ordering requires checkIn, checkOut and guests in local simulation mode.',
+    },
+    checkIn: date,
+    checkOut: date,
+    guests: { type: 'integer', minimum: 1, maximum: 9 },
+  },
   response: object({
     updated: string,
-    source: { type: 'string', enum: ['offline', 'test', 'production'] },
+    source: {
+      type: 'string',
+      enum: ['offline', 'test', 'production', 'nuitee-test', 'nuitee-live'],
+    },
     demoAllowed: bool,
     total: integer,
     pageSize: integer,

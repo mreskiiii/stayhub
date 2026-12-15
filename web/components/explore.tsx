@@ -41,7 +41,7 @@ export function Explore() {
     [departure, setDeparture] = useState(''),
     [guests, setGuests] = useState('1'),
     [category, setCategory] = useState('All stays'),
-    [sort, setSort] = useState('featured'),
+    [sort, setSort] = useState('price'),
     [price, setPrice] = useState(''),
     [filters, setFilters] = useState(false),
     [criteria, setCriteria] = useState(''),

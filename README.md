@@ -63,7 +63,7 @@ Run `npm run directory:refresh` from the repository root with network access and
 
 ### Nuitée Connect hotel inventory
 
-Destination searches on the home page include the national directory even when the curated collection has no matches. Dates and adult count carry over. Category, sort and budget apply to curated stays. Map listings alone provide no prices. Choose one partner at a time.
+Destination searches include the national directory even when the curated collection has no matches. Dates and adult count carry over. Category and budget apply to curated stays. Both lists default to **Lowest price**. Curated stays use the lowest eligible nightly price. Directory listings use the cheapest room total for the selected dates. Partner prices are sorted within the current page, grouped by currency with IDR first and unpriced hotels last. Demo prices are sorted across all matching pages. Choose **Name (A–Z)** to restore directory order. Map listings alone provide no prices. Choose one partner at a time.
 
 1. Run `npm run db:migrate` and `npx prisma generate` with Express stopped. Create a [Nuitée Connect account](https://docs.nuitee.com/docs/faq). Keep your key in the API environment only. Leave both Amadeus credentials empty.
 2. Set `NUITEE_API_KEY` to your sandbox key and restart Express. The `sand_` and `sandbox_` prefixes select test mode. Use **Semarang**, dates within a 30-night stay and 1–9 adults. Availability is requested for one room, with Indonesian nationality and IDR pricing. Confirm that nationality at checkout.
